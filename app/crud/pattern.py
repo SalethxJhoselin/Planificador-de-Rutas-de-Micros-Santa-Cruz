@@ -27,36 +27,52 @@ class CRUDPattern:
                 existing = self.get_by_id(db, pattern_id)
                 counter += 1
         
+        print(f"DEBUG CRUD: pattern.geometry_geojson = {pattern.geometry_geojson}")
+        
         geometry_wkt = None
         if pattern.geometry_geojson:
-            try:
-                coords = pattern.geometry_geojson.get('coordinates', [])
-                if coords:
-                    points = ', '.join([f"{lon} {lat}" for lon, lat in coords])
-                    geometry_wkt = f"LINESTRING({points})"
-            except:
-                pass
+            coords = pattern.geometry_geojson.get('coordinates', [])
+            print(f"DEBUG CRUD: coords = {coords}")
+            if coords:
+                points = ', '.join([f"{lon} {lat}" for lon, lat in coords])
+                geometry_wkt = f"LINESTRING({points})"
+                print(f"DEBUG CRUD: WKT = {geometry_wkt}")
+        else:
+            print("DEBUG CRUD: NO geometry_geojson!")
         
-        db_pattern = Pattern(
-            id=pattern_id,
-            code=pattern.code or str(pattern.id_linea),
-            name=pattern.name,
-            id_linea=pattern.id_linea,
-            sentido=pattern.sentido
-        )
-        
+        # Insertar con geometría directamente usando SQL
         if geometry_wkt:
+            print(f"DEBUG CRUD: Insertando CON geometría")
             query = text("""
-                UPDATE transporte.patterns 
-                SET geometry = ST_GeomFromText(:wkt, 4326)
-                WHERE id = :pattern_id
+                INSERT INTO transporte.patterns (id, code, name, id_linea, sentido, geometry)
+                VALUES (:id, :code, :name, :id_linea, :sentido, ST_GeomFromText(:wkt, 4326))
             """)
-            db.execute(query, {"wkt": geometry_wkt, "pattern_id": pattern_id})
+            db.execute(query, {
+                "id": pattern_id,
+                "code": pattern.code or str(pattern.id_linea),
+                "name": pattern.name,
+                "id_linea": pattern.id_linea,
+                "sentido": pattern.sentido,
+                "wkt": geometry_wkt
+            })
+            db.commit()
+            # Forzar a SQLAlchemy a recargar desde la base de datos
+            db.expire_all()
+        else:
+            print(f"DEBUG CRUD: Insertando SIN geometría")
+            # Si no hay geometría, usar el modelo SQLAlchemy
+            db_pattern = Pattern(
+                id=pattern_id,
+                code=pattern.code or str(pattern.id_linea),
+                name=pattern.name,
+                id_linea=pattern.id_linea,
+                sentido=pattern.sentido
+            )
+            db.add(db_pattern)
+            db.commit()
         
-        db.add(db_pattern)
-        db.commit()
-        db.refresh(db_pattern)
-        
+        # Recuperar el pattern creado
+        db_pattern = self.get_by_id(db, pattern_id)
         return db_pattern
     
     def update(self, db: Session, db_pattern: Pattern, pattern: PatternUpdate) -> Pattern:
@@ -125,6 +141,7 @@ class CRUDPattern:
         return db.execute(query, {"pattern_id": pattern_id}).fetchall()
     
     def get_geometry_geojson(self, db: Session, pattern_id: str) -> Optional[dict]:
+        print(f"DEBUG get_geometry_geojson: pattern_id = {pattern_id}")
         query = text("""
             SELECT ST_AsGeoJSON(geometry)::json as geojson
             FROM transporte.patterns
@@ -132,8 +149,11 @@ class CRUDPattern:
         """)
         
         result = db.execute(query, {"pattern_id": pattern_id}).fetchone()
+        print(f"DEBUG get_geometry_geojson: result = {result}")
         if result and result.geojson:
+            print(f"DEBUG get_geometry_geojson: geojson = {result.geojson}")
             return result.geojson
+        print(f"DEBUG get_geometry_geojson: Returning None")
         return None
     
     def get_stats(self, db: Session, pattern_id: str) -> dict:

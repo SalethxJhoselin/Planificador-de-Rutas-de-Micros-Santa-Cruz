@@ -93,16 +93,23 @@ def get_patterns_by_line(id_linea: int, db: Session = Depends(get_db)):
     return result
 
 @router.post("/", response_model=PatternResponse, status_code=status.HTTP_201_CREATED)
-def create_pattern(pattern: PatternCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.rol != "Administrador":
-        raise HTTPException(status_code=403, detail="No autorizado")
-    
+def create_pattern(pattern: PatternCreate, db: Session = Depends(get_db)):
     from app.crud.line import crud_line
+    
+    # DEBUG: Verificar qué llega en el pattern
+    print(f"DEBUG ENDPOINT: pattern.name = {pattern.name}")
+    print(f"DEBUG ENDPOINT: pattern.geometry_geojson = {pattern.geometry_geojson}")
+    print(f"DEBUG ENDPOINT: type = {type(pattern.geometry_geojson)}")
+    
     line = crud_line.get_by_id(db, pattern.id_linea)
     if not line:
         raise HTTPException(status_code=404, detail=f"Línea {pattern.id_linea} no encontrada")
     
     db_pattern = crud_pattern.create(db, pattern)
+    
+    # Obtener la geometría en GeoJSON
+    geometry = crud_pattern.get_geometry_geojson(db, db_pattern.id)
+    print(f"DEBUG ENDPOINT: geometry recuperada = {geometry}")
     
     return {
         "id": db_pattern.id,
@@ -111,14 +118,12 @@ def create_pattern(pattern: PatternCreate, current_user: User = Depends(get_curr
         "sentido": db_pattern.sentido,
         "id_linea": db_pattern.id_linea,
         "nombre_linea": line.nombre,
-        "short_name_linea": line.short_name
+        "short_name_linea": line.short_name,
+        "geometry_geojson": geometry
     }
 
 @router.put("/{pattern_id}", response_model=PatternResponse)
-def update_pattern(pattern_id: str, pattern: PatternUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.rol != "Administrador":
-        raise HTTPException(status_code=403, detail="No autorizado")
-    
+def update_pattern(pattern_id: str, pattern: PatternUpdate, db: Session = Depends(get_db)):
     db_pattern = crud_pattern.get_by_id(db, pattern_id)
     if not db_pattern:
         raise HTTPException(status_code=404, detail="Pattern no encontrado")

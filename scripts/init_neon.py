@@ -4,7 +4,7 @@ import psycopg2
 from urllib.parse import urlparse
 
 # URL de Neon proporcionada por el usuario
-NEON_DB_URL = "postgresql://neondb_owner:npg_2jTMVC8sPiBh@ep-solitary-moon-a43sbjel-pooler.us-east-1.aws.neon.tech/transporte_db?sslmode=require"
+NEON_DB_URL = "postgresql://neondb_owner:npg_TMd5R6pWUSfD@ep-misty-king-ah7s1fbj-pooler.c-3.us-east-1.aws.neon.tech/neondb?sslmode=require"
 
 def init_db():
     print("Conectando a Neon DB...")

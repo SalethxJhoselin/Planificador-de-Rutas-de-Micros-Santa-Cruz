@@ -12,13 +12,19 @@ class LoginRequest(BaseModel):
     correo: str
     contraseña: str
 
-@router.post("/register")
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user: UserCreate, db: Session = Depends(get_db)):
     db_user = crud_user.get_by_email(db, user.correo)
     if db_user:
         raise HTTPException(status_code=400, detail="Email ya registrado")
-    
-    return crud_user.create(db, user)
+
+    try:
+        created = crud_user.create(db, user)
+        return created
+    except Exception as e:
+        # Log the exception and return a clear 500 error
+        print(f"ERROR register: {e}")
+        raise HTTPException(status_code=500, detail="Error al crear usuario")
 
 @router.post("/login")
 def login(credentials: LoginRequest, db: Session = Depends(get_db)):

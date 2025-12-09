@@ -23,24 +23,16 @@ def get_stop(id_parada: int, db: Session = Depends(get_db)):
 @router.post("/", response_model=StopResponse, status_code=status.HTTP_201_CREATED)
 def create_stop(
     stop: StopCreate,
-    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    if current_user.rol != "Administrador":
-        raise HTTPException(status_code=403, detail="No autorizado")
-    
     return crud_stop.create(db, stop)
 
 @router.put("/{id_parada}", response_model=StopResponse)
 def update_stop(
     id_parada: int,
     stop: StopUpdate,
-    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    if current_user.rol != "Administrador":
-        raise HTTPException(status_code=403, detail="No autorizado")
-    
     existing_stop = crud_stop.get_by_id(db, id_parada)
     if not existing_stop:
         raise HTTPException(status_code=404, detail="Parada no encontrada")
